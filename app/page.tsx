@@ -1,5 +1,6 @@
 import Box1 from "./components/Box1";
 import Box2 from "./components/Box2";
+import Box3 from "./components/Box3";
 
 export default function Home() {
   return (
@@ -12,6 +13,7 @@ export default function Home() {
       <div className="space-y-10">
         <Box1 />
         <Box2 />
+        <Box3 />
       </div>
     </main>
   );
