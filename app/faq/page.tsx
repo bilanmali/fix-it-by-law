@@ -46,7 +46,7 @@ export default function FaqPage() {
             <summary className="flex min-h-11 cursor-pointer items-center px-5 py-4 text-lg font-bold">
               {item.question}
             </summary>
-            <p className="max-w-3xl px-5 pb-5 text-zinc-700">{item.answer}</p>
+            <p className="max-w-3xl px-5 pb-5 text-zinc-800">{item.answer}</p>
           </details>
         ))}
       </div>

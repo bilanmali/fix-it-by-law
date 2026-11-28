@@ -2,7 +2,9 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #111111;
+  /* Always light for now, so form fields don't switch to light text in dark mode. Restyle later. */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -17,4 +19,16 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Form fields: dark text on white, readable grey placeholders. */
+input,
+select,
+textarea {
+  color: #111111;
+  background-color: #ffffff;
+}
+::placeholder {
+  color: #6b6b6b;
+  opacity: 1;
 }

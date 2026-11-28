@@ -1,7 +1,7 @@
 // Box 2: Who to contact.
-// The page sends the borough, landlord type and landlord name. This route adds the
-// secret key, asks the Parallel Task API to find the contacts, and sends them back.
-// The key never leaves the server.
+// The page sends the borough, landlord, and the tenant's stage from Box 1. This route adds the
+// secret key, asks the Parallel Task API to find the contacts in the right order for that stage,
+// and sends them back. The key never leaves the server.
 
 import { londonBoroughs, councilName } from "@/app/lib/londonBoroughs";
 
@@ -45,14 +45,39 @@ export async function POST(request: Request) {
   }
   const hasReported = reported === "Yes, I've reported it";
 
-  // Not reported yet: start with the repairs team. Already reported: start with complaints.
+  // The stage from Box 1, if they answered it. Only known values are accepted, and the deadline
+  // must look like "Wednesday 9 December 2026", so nothing else can be slipped into the question.
+  const stageKinds = ["notReported", "emergency", "clockRunning", "deadlineMissed"];
+  const stageKind = stageKinds.includes(body?.stageKind) ? body.stageKind : hasReported ? "reported" : "notReported";
+  const deadline = /^[A-Za-z]+ \d{1,2} [A-Za-z]+ \d{4}$/.test(body?.deadline ?? "") ? body.deadline : "";
+  const ifNothingBy = deadline ? `if nothing has happened by ${deadline}` : "if repairs are not done in time";
+
   const tenant = `A social housing tenant in ${borough}, London rents from ${landlordName} (a ${landlordType.toLowerCase()}). They have damp and mould`;
-  const input = hasReported
-    ? `${tenant} and have already reported it, and want to complain. List who they should contact, in this order: 1) their landlord's complaints team, 2) the Housing Ombudsman. Use the organisation's own official website for contact details. ${ombudsmanNote}`
-    : `${tenant} and have not reported it yet. List who they should contact, in this order: 1) their landlord's repairs team, to report it, 2) their landlord's complaints team, if repairs are not done, 3) the Housing Ombudsman, if the complaint is not resolved. Use the organisation's own official website for contact details. ${ombudsmanNote}`;
-  const contactsDescription = hasReported
-    ? "Who the tenant should contact, in order: landlord's complaints team, then the Housing Ombudsman."
-    : "Who the tenant should contact, in order: landlord's repairs team, then landlord's complaints team, then the Housing Ombudsman.";
+  const steps: Record<string, { situation: string; order: string }> = {
+    notReported: {
+      situation: "and have not reported it yet.",
+      order: "1) their landlord's repairs team, to report it, 2) their landlord's complaints team, if repairs are not done, 3) the Housing Ombudsman, if the complaint is not resolved",
+    },
+    emergency: {
+      situation: "and someone in the home may be in danger right now, so it may be an emergency hazard.",
+      order: "1) their landlord's emergency repairs line, including out of hours, 2) their landlord's complaints team, if the home is not made safe within 24 hours, 3) the Housing Ombudsman, if the complaint is not resolved",
+    },
+    clockRunning: {
+      situation: "and have already reported it. Their landlord is still within the legal deadline.",
+      order: `1) their landlord's repairs team, to chase the report, 2) their landlord's complaints team, ${ifNothingBy}, 3) the Housing Ombudsman, if the complaint is not resolved`,
+    },
+    deadlineMissed: {
+      situation: `and reported it, but their landlord has missed a legal deadline${deadline ? ` (${deadline})` : ""}. They want to complain.`,
+      order: `1) their landlord's complaints team, 2) the Housing Ombudsman, 3) free legal advice for housing problems in ${borough}, such as a local law centre`,
+    },
+    reported: {
+      situation: "and have already reported it, and want to complain.",
+      order: "1) their landlord's complaints team, 2) the Housing Ombudsman",
+    },
+  };
+  const { situation, order } = steps[stageKind];
+  const input = `${tenant} ${situation} List who they should contact, in this order: ${order}. Use the organisation's own official website for contact details. ${ombudsmanNote}`;
+  const contactsDescription = `Who the tenant should contact, in this order: ${order}.`;
 
   // Field names copied from the Parallel playground "Get API code".
   const parallelRequest = {
@@ -74,7 +99,7 @@ export async function POST(request: Request) {
               items: {
                 type: "object",
                 properties: {
-                  stepOrder: { type: "string", description: hasReported ? "1 or 2" : "1, 2 or 3" },
+                  stepOrder: { type: "string", description: stageKind === "reported" ? "1 or 2" : "1, 2 or 3" },
                   organisationName: {
                     type: "string",
                     description: "Official name of the organisation or team",
@@ -148,9 +173,9 @@ export async function POST(request: Request) {
     for (const field of ["organisationName", "whatTheyDo", "howToContact"] as const) {
       for (const contact of contacts) {
         contact[field] = contact[field]
-          // "8:30am–5pm" becomes "8:30am to 5pm". Other dashes become commas. (House style: no dashes.)
-          .replace(/(\d(?:am|pm)?)\s*[–—]\s*(\d)/gi, "$1 to $2")
-          .replace(/\s*[–—]\s*/g, ", ")
+          // A dash between times ("8:30am", dash, "5pm") becomes "to". Other dashes become commas. House style: no dashes.
+          .replace(/(\d(?:am|pm)?)\s*[\u2013\u2014]\s*(\d)/gi, "$1 to $2")
+          .replace(/\s*[\u2013\u2014]\s*/g, ", ")
           // Parallel sometimes repeats our email instruction back. The tenant doesn't need it.
           .replace(/\s*No email address[^.]*\.?/gi, "");
       }

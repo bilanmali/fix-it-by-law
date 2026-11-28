@@ -18,7 +18,7 @@ export default function SiteHeader() {
           </span>
           <span>
             <span className="block text-xl font-extrabold leading-none">Mould Watch</span>
-            <span className="block text-xs font-semibold uppercase tracking-wider text-zinc-600">
+            <span className="block text-xs font-semibold uppercase tracking-wider text-zinc-700">
               London · England
             </span>
           </span>

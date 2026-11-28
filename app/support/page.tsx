@@ -34,7 +34,7 @@ export default function SupportPage() {
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-12">
       <h1 className="mb-3 text-4xl font-black">Support and further help</h1>
-      <p className="mb-8 max-w-2xl text-lg text-zinc-600">
+      <p className="mb-8 max-w-2xl text-lg text-zinc-700">
         Free, trusted organisations that can advise on your situation. If anyone in your home is
         struggling to breathe, get medical help first: call NHS 111, or 999 in an emergency.
       </p>
@@ -49,7 +49,7 @@ export default function SupportPage() {
             className="block rounded-2xl border border-zinc-300 bg-white p-6 hover:border-black"
           >
             <p className="mb-1 text-lg font-bold">{link.name}</p>
-            <p className="text-zinc-700">{link.text}</p>
+            <p className="text-zinc-800">{link.text}</p>
             <p className="mt-2 text-sm font-bold underline">{link.label} →</p>
           </a>
         ))}

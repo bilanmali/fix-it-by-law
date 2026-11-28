@@ -7,6 +7,7 @@
 import { useState } from "react";
 import PillGroup from "./PillGroup";
 import type { CarriedAnswers } from "./Tools";
+import { formatDeadline } from "@/app/lib/letterDates";
 import { londonBoroughs, councilName } from "@/app/lib/londonBoroughs";
 import { housingAssociations } from "@/app/lib/housingAssociations";
 
@@ -38,6 +39,8 @@ export default function Box2({
   const [reported, setReported] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
+  // The stage the current contacts were found for, so the first card can be labelled for emergencies.
+  const [sentStageKind, setSentStageKind] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
   // When Box 1 is answered, fill in the landlord type here. The tenant can still change it.
@@ -62,6 +65,14 @@ export default function Box2({
       : housingAssociation
     : "";
 
+  // Use Box 1's stage, unless the tenant has changed "told your landlord?" here since then.
+  function stageToSend() {
+    const stage = carried.stage;
+    if (!stage || carried.situation?.reported !== reported) return {};
+    const deadline = "deadline" in stage && stage.deadline ? formatDeadline(stage.deadline) : "";
+    return { stageKind: stage.kind, deadline };
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setContacts(null);
@@ -77,11 +88,12 @@ export default function Box2({
       const response = await fetch("/api/box2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ borough, landlordType, landlordName, reported }),
+        body: JSON.stringify({ borough, landlordType, landlordName, reported, ...stageToSend() }),
       });
       if (!response.ok) throw new Error(`Status ${response.status}`);
       const data = await response.json();
       setContacts(data.contacts);
+      setSentStageKind(stageToSend().stageKind ?? "");
       onAnswered(landlordType, isHousingAssociation ? landlordName : councilName(borough), reported);
     } catch {
       setErrorMessage("Sorry, we couldn't find your contacts right now. Please try again in a moment.");
@@ -96,24 +108,24 @@ export default function Box2({
         <span className="text-4xl italic">2</span>
         <div className="flex-1">
           <h2 className="mb-1 text-2xl font-extrabold">Who to contact, in order</h2>
-          <p className="text-zinc-600">
+          <p className="text-zinc-700">
             Tell us your borough and who your landlord is. You get a step-by-step list: who to
             contact first, and who to go to next if nothing happens.
           </p>
         </div>
-        <span className="rounded-full border border-zinc-300 px-3 py-1 font-mono text-xs text-zinc-600">
+        <span className="rounded-full border border-zinc-300 px-3 py-1 font-mono text-xs text-zinc-700">
           Powered by Parallel · Task API
         </span>
       </div>
 
       <div className="mt-6 grid border-t border-zinc-300 md:grid-cols-2">
         <div className="p-7">
-          <h3 className="mb-4 text-xs font-extrabold uppercase tracking-widest text-zinc-600">
+          <h3 className="mb-4 text-xs font-extrabold uppercase tracking-widest text-zinc-700">
             Where you live
           </h3>
           <form onSubmit={handleSubmit}>
             {isPrefilled && (
-              <p className="mb-5 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-700">
+              <p className="mb-5 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-800">
                 We&apos;ve filled in some answers from earlier. You can change them.
               </p>
             )}
@@ -143,7 +155,7 @@ export default function Box2({
             />
 
             {landlordType === "Council" && borough && (
-              <p className="mb-5 text-sm text-zinc-600">
+              <p className="mb-5 text-sm text-zinc-700">
                 Your landlord is {councilName(borough)}.
               </p>
             )}
@@ -179,13 +191,25 @@ export default function Box2({
               </div>
             )}
 
-            <PillGroup
-              legend="Have you told your landlord yet?"
-              name="box2Reported"
-              options={reportedOptions}
-              value={reported}
-              onChange={setReported}
-            />
+            {/* Only ask if Box 1 hasn't been answered. Otherwise Box 1's answer is used. */}
+            {carried.situation ? (
+              <p className="mb-5 text-sm text-zinc-700">
+                Using your answers from step 1 ({reported === "Not yet" ? "not reported yet" : "already reported"}).
+                To change them, go back to{" "}
+                <a href="#box1" className="underline">
+                  step 1
+                </a>
+                .
+              </p>
+            ) : (
+              <PillGroup
+                legend="Have you told your landlord yet?"
+                name="box2Reported"
+                options={reportedOptions}
+                value={reported}
+                onChange={setReported}
+              />
+            )}
 
             <button
               type="submit"
@@ -194,7 +218,7 @@ export default function Box2({
             >
               {isLoading ? "Finding your contacts..." : "Show me who to contact →"}
             </button>
-            <p className="mt-4 text-sm text-zinc-600">
+            <p className="mt-4 text-sm text-zinc-700">
               The order matters: most organisations will ask whether you&apos;ve given your landlord a
               fair chance to fix it first.
             </p>
@@ -202,12 +226,12 @@ export default function Box2({
         </div>
 
         <div className="border-t border-zinc-300 bg-zinc-50 p-7 md:border-l md:border-t-0" aria-live="polite">
-          <h3 className="mb-4 text-xs font-extrabold uppercase tracking-widest text-zinc-600">
+          <h3 className="mb-4 text-xs font-extrabold uppercase tracking-widest text-zinc-700">
             Contact these, in this order
           </h3>
 
           {isLoading && (
-            <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-600">
+            <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-700">
               <p className="font-bold">Finding your contacts...</p>
               <p className="mt-1 text-sm">
                 We&apos;re checking official websites live. This can take up to 20 seconds.
@@ -220,7 +244,7 @@ export default function Box2({
           )}
 
           {!isLoading && !errorMessage && !contacts && (
-            <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-600">
+            <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-700">
               Your contacts will appear here, in order, for your borough and landlord.
             </div>
           )}
@@ -230,11 +254,12 @@ export default function Box2({
               <ol className="space-y-3">
                 {contacts.map((contact, index) => (
                   <li key={contact.organisationName} className="rounded-xl border border-zinc-300 bg-white p-5">
-                    <p className="mb-1 font-mono text-xs uppercase tracking-wider text-zinc-600">
+                    <p className="mb-1 font-mono text-xs uppercase tracking-wider text-zinc-700">
                       Step {index + 1}
+                      {index === 0 && sentStageKind === "emergency" && ": phone now, it could be an emergency"}
                     </p>
                     <p className="text-lg font-bold">{contact.organisationName}</p>
-                    <p className="mt-1 text-zinc-700">{contact.whatTheyDo}</p>
+                    <p className="mt-1 text-zinc-800">{contact.whatTheyDo}</p>
                     <p className="mt-2 text-sm">
                       <span className="font-bold">How to contact: </span>
                       {contact.howToContact}
@@ -252,11 +277,11 @@ export default function Box2({
                   </li>
                 ))}
                 <li className="rounded-xl border border-zinc-300 bg-white p-5">
-                  <p className="mb-1 font-mono text-xs uppercase tracking-wider text-zinc-600">
+                  <p className="mb-1 font-mono text-xs uppercase tracking-wider text-zinc-700">
                     Any time
                   </p>
                   <p className="text-lg font-bold">Free advice, at any stage</p>
-                  <p className="mt-1 text-zinc-700">Shelter&apos;s free housing helpline: 0808 800 4444.</p>
+                  <p className="mt-1 text-zinc-800">Shelter&apos;s free housing helpline: 0808 800 4444.</p>
                   <a
                     href="https://england.shelter.org.uk/get_help"
                     target="_blank"
@@ -267,7 +292,7 @@ export default function Box2({
                   </a>
                 </li>
               </ol>
-              <p className="mt-4 text-sm text-zinc-600">
+              <p className="mt-4 text-sm text-zinc-700">
                 Details are found live from official sources. Check before you visit or call.
               </p>
               <a href="#box3" className="mt-3 inline-block font-bold underline">

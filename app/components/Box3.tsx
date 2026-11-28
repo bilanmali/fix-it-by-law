@@ -1,16 +1,21 @@
 "use client";
 
 // Box 3: Write a letter.
-// The tenant fills in the form, the page asks /api/box3 for the official GOV.UK quote
-// (Parallel Extract), and then builds the letter from the fixed templates below.
+// The page asks /api/box3 for the official GOV.UK quote (Parallel Extract), then builds the
+// letter from the fixed templates below. Which letter depends on the stage from Box 1:
+//   not reported: report letter      emergency: urgent report (or complaint if 24 hours passed)
+//   clock running: chase letter      deadline missed: formal complaint naming the deadline
+// If Box 1 was skipped, Box 3 asks its own questions instead.
 // Nothing the tenant types leaves the browser.
 
 import { useState } from "react";
 import PillGroup from "./PillGroup";
 import type { CarriedAnswers } from "./Tools";
-import { addWorkingDays, formatLongDate, parseDateInput, todayInputValue } from "@/app/lib/letterDates";
+import { addWorkingDays, formatDeadline, formatLongDate, parseDateInput, todayInputValue } from "@/app/lib/letterDates";
+import { dutyPhrase, missedPhrase, reportedYes, type Stage } from "@/app/lib/stage";
 
 type QuoteResult = { quote: string; sourceUrl: string; sourceTitle: string; isFallback: boolean };
+type LetterKind = "report" | "urgent" | "chase" | "complaint";
 
 type LetterDetails = {
   yourName: string;
@@ -19,18 +24,23 @@ type LetterDetails = {
   landlordName: string;
   whereItIs: string;
   howBad: string;
-  hasReported: boolean;
-  dateReported: string;
-  hasInvestigated: string;
+  dateReported: string; // "" if not known
   whatHappened: string;
 };
 
 const landlordTypeOptions = ["Council", "Housing association"];
-const reportedOptions = ["Yes, I've reported it", "Not yet"];
+const reportedOptions = [reportedYes, "Not yet"];
 const howBadOptions = ["A small patch", "Spread across a room or more"];
 const investigatedOptions = ["Yes", "No"];
 
 const inputClass = "min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2";
+
+const letterNames: Record<LetterKind, string> = {
+  report: "report letter",
+  urgent: "urgent report",
+  chase: "chase letter",
+  complaint: "formal complaint",
+};
 
 // "the bedroom" and "bedroom" both become "bedroom", so the letter never says "the the".
 function tidyWhere(text: string) {
@@ -46,33 +56,37 @@ function tidySentence(text: string) {
   return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 
-function buildLetter(details: LetterDetails, quoteResult: QuoteResult) {
-  const today = new Date();
-  const tenantType = details.landlordType.toLowerCase();
-  const howBad = details.howBad.toLowerCase();
+// Which letter to write, from Box 1's stage.
+function letterKindForStage(stage: Stage, hasReported: boolean): LetterKind {
+  if (stage.kind === "emergency") return hasReported && stage.isOverdue ? "complaint" : "urgent";
+  if (stage.kind === "clockRunning") return "chase";
+  if (stage.kind === "deadlineMissed") return "complaint";
+  return "report";
+}
+
+function buildLetter(kind: LetterKind, details: LetterDetails, quoteResult: QuoteResult, stage: Stage | null, fallbackMissedLine: string) {
   const where = tidyWhere(details.whereItIs);
+  const howBad = details.howBad.toLowerCase();
+  const reportedOn = details.dateReported ? ` on ${formatLongDate(parseDateInput(details.dateReported))}` : "";
 
+  const top = [details.yourName, details.yourAddress, "", formatLongDate(new Date()), ""];
   const lawParagraph =
-    `As a ${tenantType} tenant, my home is covered by Awaab's Law. The government's guidance for tenants ` +
-    `states that "${quoteResult.quote}". You must also give me a written summary of your findings within ` +
-    `3 working days of the investigation finishing.`;
+    `As a ${details.landlordType.toLowerCase()} tenant, my home is covered by Awaab's Law. The government's guidance ` +
+    `for tenants states that "${quoteResult.quote}". You must also give me a written summary of your findings ` +
+    `within 3 working days of the investigation finishing.`;
+  const end = ["", "Yours sincerely,", details.yourName, "", `Source: ${quoteResult.sourceTitle}`, quoteResult.sourceUrl];
+  const problem = `There is damp and mould in the ${where}. It is ${howBad}.`;
 
-  const source = `Source: ${quoteResult.sourceTitle}\n${quoteResult.sourceUrl}`;
-
-  if (!details.hasReported) {
+  if (kind === "report") {
     return [
-      details.yourName,
-      details.yourAddress,
-      "",
-      formatLongDate(today),
-      "",
+      ...top,
       `To: ${details.landlordName}, Repairs Team`,
       "",
       `Subject: Report of damp and mould at ${details.yourAddress}`,
       "",
       `Dear ${details.landlordName},`,
       "",
-      `I am writing to report damp and mould in my home. There is damp and mould in the ${where}. It is ${howBad}.`,
+      `I am writing to report damp and mould in my home. ${problem}`,
       "",
       lawParagraph,
       "",
@@ -80,68 +94,103 @@ function buildLetter(details: LetterDetails, quoteResult: QuoteResult) {
       "1. Confirm you have received this report.",
       "2. Arrange an investigation and let me know the date.",
       "3. Make my home safe and carry out the repairs needed to stop it coming back.",
-      "",
-      "Yours sincerely,",
-      details.yourName,
-      "",
-      source,
+      ...end,
     ].join("\n");
   }
 
-  const dateReported = parseDateInput(details.dateReported);
-  const deadline = addWorkingDays(dateReported, 10);
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const isDeadlinePassed = deadline < startOfToday && details.hasInvestigated === "No";
+  if (kind === "urgent") {
+    return [
+      ...top,
+      `To: ${details.landlordName}, Repairs Team`,
+      "",
+      `Subject: Urgent: possible emergency hazard at ${details.yourAddress}`,
+      "",
+      `Dear ${details.landlordName},`,
+      "",
+      `I am writing to report what I believe is an emergency hazard in my home. Someone in my home may be in danger right now. ${problem}`,
+      "",
+      lawParagraph,
+      "",
+      "Under Awaab's Law, emergency hazards must be investigated and made safe within 24 hours.",
+      "",
+      "Please:",
+      "1. Investigate and make my home safe within 24 hours.",
+      "2. If my home cannot be made safe in time, offer us somewhere suitable to stay until it is.",
+      "3. Confirm in writing what you have done.",
+      ...end,
+    ].join("\n");
+  }
 
+  if (kind === "chase") {
+    const deadlineLine =
+      stage && stage.kind === "clockRunning" && stage.deadline
+        ? `This means you have until ${formatDeadline(stage.deadline)} ${dutyPhrase[stage.duty]}.`
+        : "This means the legal deadlines for my report have already started.";
+    return [
+      ...top,
+      `To: ${details.landlordName}, Repairs Team`,
+      "",
+      `Subject: Damp and mould at ${details.yourAddress}: your deadline under Awaab's Law`,
+      "",
+      `Dear ${details.landlordName},`,
+      "",
+      `I reported damp and mould in my home${reportedOn}. ${problem}`,
+      "",
+      lawParagraph,
+      "",
+      deadlineLine,
+      "",
+      "Please:",
+      "1. Confirm in writing what you will do next and when.",
+      "2. Keep me updated until the work is finished.",
+      "",
+      "If this deadline is missed, I will make a formal complaint.",
+      ...end,
+    ].join("\n");
+  }
+
+  // Formal complaint.
+  let missedLine = fallbackMissedLine;
+  if (stage && stage.kind === "deadlineMissed") {
+    missedLine = `You missed ${missedPhrase[stage.duty]}, which was ${formatDeadline(stage.deadline)}.`;
+  } else if (stage && stage.kind === "emergency") {
+    missedLine =
+      "Someone in my home may be in danger, so this should be treated as an emergency hazard. Emergency hazards must be investigated and made safe within 24 hours, and that has not happened.";
+  }
   return [
-    details.yourName,
-    details.yourAddress,
-    "",
-    formatLongDate(today),
-    "",
+    ...top,
     `To: ${details.landlordName}, Complaints Team`,
     "",
     `Subject: Formal complaint: damp and mould at ${details.yourAddress}`,
     "",
     `Dear ${details.landlordName},`,
     "",
-    `I am writing to make a formal complaint about damp and mould in my home. There is damp and mould in the ${where}. It is ${howBad}.`,
+    `I am writing to make a formal complaint about damp and mould in my home. ${problem}`,
     "",
-    `I first reported this to you on ${formatLongDate(dateReported)}. Since then, ${tidySentence(details.whatHappened)}`,
+    `I first reported this to you${reportedOn}.${details.whatHappened.trim() ? ` Since then, ${tidySentence(details.whatHappened)}` : ""}`,
     "",
     lawParagraph,
     "",
-    ...(isDeadlinePassed
-      ? [
-          `The deadline to investigate passed on ${formatLongDate(deadline)}, and I have not yet had an investigation.`,
-          "",
-        ]
-      : []),
+    ...(missedLine ? [missedLine, ""] : []),
     "I ask that you:",
     "1. Investigate the damp and mould and confirm the outcome in writing.",
     "2. Make my home safe and carry out the repairs needed to stop it coming back.",
     "3. Reply to this complaint in writing within 10 working days.",
     "",
     "If this is not resolved through your complaints process, I will take my complaint to the Housing Ombudsman.",
-    "",
-    "Yours sincerely,",
-    details.yourName,
-    "",
-    source,
+    ...end,
   ].join("\n");
 }
 
 function TextField({
   id,
   label,
-  hint,
   value,
   onChange,
   placeholder,
 }: {
   id: string;
   label: string;
-  hint?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -150,7 +199,6 @@ function TextField({
     <div className="mb-5">
       <label htmlFor={id} className="mb-2 block font-bold">
         {label}
-        {hint && <span className="block text-sm font-normal text-zinc-600">{hint}</span>}
       </label>
       <input
         id={id}
@@ -169,12 +217,13 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
   const [yourAddress, setYourAddress] = useState("");
   const [landlordType, setLandlordType] = useState("");
   const [landlordName, setLandlordName] = useState("");
-  const [reported, setReported] = useState("");
   const [whereItIs, setWhereItIs] = useState("");
   const [howBad, setHowBad] = useState("");
+  const [whatHappened, setWhatHappened] = useState("");
+  // Only asked if Box 1 was skipped.
+  const [reported, setReported] = useState("");
   const [dateReported, setDateReported] = useState("");
   const [hasInvestigated, setHasInvestigated] = useState("");
-  const [whatHappened, setWhatHappened] = useState("");
 
   const [isLoading, setIsLoading] = useState(false);
   const [letter, setLetter] = useState("");
@@ -189,11 +238,21 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
     setLastCarried(carried);
     if (carried.landlordType) setLandlordType(carried.landlordType);
     if (carried.landlordName) setLandlordName(carried.landlordName);
-    if (carried.reported) setReported(carried.reported);
     setIsPrefilled(true);
   }
 
-  const hasReported = reported === "Yes, I've reported it";
+  // With Box 1 answered, the stage picks the letter. Without it, the tenant's own answer does.
+  const stage = carried.situation && carried.stage ? carried.stage : null;
+  const situation = carried.situation;
+  const hasReported = situation ? situation.reported === reportedYes : reported === reportedYes;
+  const letterKind: LetterKind | null = stage
+    ? letterKindForStage(stage, hasReported)
+    : reported
+      ? hasReported
+        ? "complaint"
+        : "report"
+      : null;
+  const needsWhatHappened = letterKind === "complaint";
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -202,22 +261,26 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
     setCopyMessage("");
 
     const isMissingBasics =
-      !yourName.trim() ||
-      !yourAddress.trim() ||
-      !landlordType ||
-      !landlordName.trim() ||
-      !reported ||
-      !whereItIs.trim() ||
-      !howBad;
-    const isMissingComplaint = hasReported && (!dateReported || !hasInvestigated || !whatHappened.trim());
-    if (isMissingBasics || isMissingComplaint) {
+      !yourName.trim() || !yourAddress.trim() || !landlordType || !landlordName.trim() || !whereItIs.trim() || !howBad || !letterKind;
+    const isMissingOwnAnswers = !stage && hasReported && (!dateReported || !hasInvestigated);
+    if (isMissingBasics || isMissingOwnAnswers || (needsWhatHappened && !whatHappened.trim())) {
       setErrorMessage("Please fill in all the questions.");
       return;
     }
     // Today's date is only read here, when the button is clicked, not while the page is drawn.
-    if (hasReported && dateReported > todayInputValue()) {
+    if (!stage && hasReported && dateReported > todayInputValue()) {
       setErrorMessage("The date you first reported it can't be in the future.");
       return;
+    }
+
+    // Without Box 1: the old rule. Name the missed deadline if 10 working days have passed with no investigation.
+    let fallbackMissedLine = "";
+    if (!stage && hasReported && hasInvestigated === "No") {
+      const deadline = addWorkingDays(parseDateInput(dateReported), 10);
+      const today = new Date();
+      if (deadline < new Date(today.getFullYear(), today.getMonth(), today.getDate())) {
+        fallbackMissedLine = `The deadline to investigate passed on ${formatLongDate(deadline)}, and I have not yet had an investigation.`;
+      }
     }
 
     setIsLoading(true);
@@ -228,6 +291,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
       setSourceUrl(quoteResult.sourceUrl);
       setLetter(
         buildLetter(
+          letterKind!,
           {
             yourName: yourName.trim(),
             yourAddress: yourAddress.trim(),
@@ -235,12 +299,12 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
             landlordName: landlordName.trim(),
             whereItIs,
             howBad,
-            hasReported,
-            dateReported,
-            hasInvestigated,
-            whatHappened,
+            dateReported: stage ? (situation?.dateReported ?? "") : hasReported ? dateReported : "",
+            whatHappened: needsWhatHappened ? whatHappened : "",
           },
           quoteResult,
+          stage,
+          fallbackMissedLine,
         ),
       );
     } catch {
@@ -263,7 +327,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
     const blob = new Blob([letter], { type: "text/plain" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = hasReported ? "damp-and-mould-complaint.txt" : "damp-and-mould-report.txt";
+    link.download = `damp-and-mould-${(letterKind ? letterNames[letterKind] : "letter").replace(/\s+/g, "-")}.txt`;
     link.click();
     URL.revokeObjectURL(link.href);
   }
@@ -285,28 +349,39 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
         <span className="text-4xl italic">3</span>
         <div className="flex-1">
           <h2 className="mb-1 text-2xl font-extrabold">Write a letter</h2>
-          <p className="text-zinc-600">
-            Fill in your details and get a ready-to-send letter that quotes the official guidance.
-            If you haven&apos;t told your landlord yet, you get a report letter. If you have, you get
-            a formal complaint.
+          <p className="text-zinc-700">
+            Fill in your details and get a ready-to-send letter that quotes the official guidance. We
+            pick the right letter for where you are: a report, an urgent report, a chase letter or a
+            formal complaint.
           </p>
         </div>
-        <span className="rounded-full border border-zinc-300 px-3 py-1 font-mono text-xs text-zinc-600">
+        <span className="rounded-full border border-zinc-300 px-3 py-1 font-mono text-xs text-zinc-700">
           Powered by Parallel · Extract API
         </span>
       </div>
 
       <div className="mt-6 grid border-t border-zinc-300 md:grid-cols-2">
         <div className="p-7">
-          <h3 className="mb-4 text-xs font-extrabold uppercase tracking-widest text-zinc-600">
+          <h3 className="mb-4 text-xs font-extrabold uppercase tracking-widest text-zinc-700">
             Your details
           </h3>
           <form onSubmit={handleSubmit}>
             {isPrefilled && (
-              <p className="mb-5 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-700">
+              <p className="mb-5 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-800">
                 We&apos;ve filled in some answers from earlier. You can change them.
               </p>
             )}
+            {stage && letterKind && (
+              <p className="mb-5 rounded-lg border border-zinc-300 px-3 py-2 text-sm">
+                From your answers in step 1, we&apos;ll write a <strong>{letterNames[letterKind]}</strong>. To
+                change this, go back to{" "}
+                <a href="#box1" className="underline">
+                  step 1
+                </a>
+                .
+              </p>
+            )}
+
             <TextField id="yourName" label="Your name" value={yourName} onChange={setYourName} />
             <TextField
               id="yourAddress"
@@ -329,13 +404,6 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
               value={landlordName}
               onChange={setLandlordName}
             />
-            <PillGroup
-              legend="Have you told your landlord yet?"
-              name="box3Reported"
-              options={reportedOptions}
-              value={reported}
-              onChange={setReported}
-            />
             <TextField
               id="whereItIs"
               label="Where is the damp or mould?"
@@ -351,44 +419,59 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
               onChange={setHowBad}
             />
 
-            {hasReported && (
+            {/* Only asked if Box 1 was skipped. */}
+            {!stage && (
               <>
-                <div className="mb-5">
-                  <label htmlFor="dateReported" className="mb-2 block font-bold">
-                    Date you first reported it
-                  </label>
-                  <input
-                    id="dateReported"
-                    type="date"
-                    value={dateReported}
-                    onChange={(event) => setDateReported(event.target.value)}
-                    className={inputClass}
-                  />
-                </div>
                 <PillGroup
-                  legend="Has your landlord investigated yet?"
-                  name="hasInvestigated"
-                  options={investigatedOptions}
-                  value={hasInvestigated}
-                  onChange={setHasInvestigated}
+                  legend="Have you told your landlord yet?"
+                  name="box3Reported"
+                  options={reportedOptions}
+                  value={reported}
+                  onChange={setReported}
                 />
-                <div className="mb-5">
-                  <label htmlFor="whatHappened" className="mb-2 block font-bold">
-                    What has happened since?
-                    <span className="block text-sm font-normal text-zinc-600">
-                      For example: visits, phone calls, promises, or nothing at all.
-                    </span>
-                  </label>
-                  <textarea
-                    id="whatHappened"
-                    rows={3}
-                    placeholder="e.g. nobody has come to look at it and my calls have not been returned"
-                    value={whatHappened}
-                    onChange={(event) => setWhatHappened(event.target.value)}
-                    className={inputClass}
-                  />
-                </div>
+                {hasReported && (
+                  <>
+                    <div className="mb-5">
+                      <label htmlFor="dateReported" className="mb-2 block font-bold">
+                        Date you first reported it
+                      </label>
+                      <input
+                        id="dateReported"
+                        type="date"
+                        value={dateReported}
+                        onChange={(event) => setDateReported(event.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <PillGroup
+                      legend="Has your landlord investigated yet?"
+                      name="hasInvestigated"
+                      options={investigatedOptions}
+                      value={hasInvestigated}
+                      onChange={setHasInvestigated}
+                    />
+                  </>
+                )}
               </>
+            )}
+
+            {needsWhatHappened && (
+              <div className="mb-5">
+                <label htmlFor="whatHappened" className="mb-2 block font-bold">
+                  What has happened since you reported it?
+                  <span className="block text-sm font-normal text-zinc-700">
+                    For example: visits, phone calls, promises, or nothing at all.
+                  </span>
+                </label>
+                <textarea
+                  id="whatHappened"
+                  rows={3}
+                  placeholder="e.g. nobody has come to look at it and my calls have not been returned"
+                  value={whatHappened}
+                  onChange={(event) => setWhatHappened(event.target.value)}
+                  className={inputClass}
+                />
+              </div>
             )}
 
             <button
@@ -398,29 +481,29 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
             >
               {isLoading ? "Writing your letter..." : "Write my letter →"}
             </button>
-            <p className="mt-4 text-sm text-zinc-600">
+            <p className="mt-4 text-sm text-zinc-700">
               Your details stay on this page. We don&apos;t store them or send them anywhere.
             </p>
           </form>
         </div>
 
         <div className="border-t border-zinc-300 bg-zinc-50 p-7 md:border-l md:border-t-0" aria-live="polite">
-          <h3 className="mb-4 text-xs font-extrabold uppercase tracking-widest text-zinc-600">
+          <h3 className="mb-4 text-xs font-extrabold uppercase tracking-widest text-zinc-700">
             Your letter
           </h3>
 
           {isLoading && (
-            <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-600">
+            <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-700">
               Writing your letter and checking the official guidance...
             </div>
           )}
 
           {!isLoading && errorMessage && (
-            <div className="rounded-xl border border-red-700 bg-red-50 p-5">{errorMessage}</div>
+            <div className="rounded-xl border border-zinc-400 bg-zinc-100 p-5">{errorMessage}</div>
           )}
 
           {!isLoading && !errorMessage && !letter && (
-            <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-600">
+            <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-700">
               Your ready-to-send letter will appear here, quoting the official GOV.UK guidance so
               your landlord can see exactly which duties apply.
             </div>
@@ -428,7 +511,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
 
           {!isLoading && letter && (
             <>
-              <label htmlFor="letter" className="mb-2 block text-sm text-zinc-600">
+              <label htmlFor="letter" className="mb-2 block text-sm text-zinc-700">
                 You can edit the letter before you send it.
               </label>
               <textarea
@@ -450,7 +533,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
                 </button>
               </div>
               {copyMessage && <p className="mt-2 text-sm">{copyMessage}</p>}
-              <p className="mt-4 text-sm text-zinc-600">
+              <p className="mt-4 text-sm text-zinc-700">
                 The quote comes from{" "}
                 <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
                   Awaab&apos;s Law: Guidance for tenants in social housing (GOV.UK)

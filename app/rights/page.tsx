@@ -30,7 +30,7 @@ export default function RightsPage() {
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-12">
       <h1 className="mb-3 text-4xl font-black">Your rights under Awaab&apos;s Law</h1>
-      <p className="mb-8 max-w-2xl text-lg text-zinc-600">
+      <p className="mb-8 max-w-2xl text-lg text-zinc-700">
         Since 27 October 2025, social landlords in England must follow strict deadlines when damp
         and mould is reported. These are legal duties, not targets.
       </p>
@@ -40,11 +40,11 @@ export default function RightsPage() {
           <div key={deadline.title} className="border-zinc-300 p-5 [&:not(:first-child)]:border-t lg:[&:not(:first-child)]:border-l lg:[&:not(:first-child)]:border-t-0">
             <p className="mb-2 text-2xl italic">{deadline.when}</p>
             <p className="mb-1 font-bold">{deadline.title}</p>
-            <p className="text-sm text-zinc-700">{deadline.text}</p>
+            <p className="text-sm text-zinc-800">{deadline.text}</p>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-sm text-zinc-600">
+      <p className="mt-3 text-sm text-zinc-700">
         Source:{" "}
         <a
           href="https://www.gov.uk/government/publications/awaabs-law-guidance-for-tenants-in-social-housing/awaabs-law-guidance-for-tenants-in-social-housing"
@@ -59,7 +59,7 @@ export default function RightsPage() {
       <div className="mt-8 grid gap-5 md:grid-cols-2">
         <section className="rounded-2xl border border-zinc-300 bg-white p-6">
           <h2 className="mb-3 text-xl font-extrabold">Who the law covers</h2>
-          <ul className="list-disc space-y-2 pl-5 text-zinc-700">
+          <ul className="list-disc space-y-2 pl-5 text-zinc-800">
             <li>Social housing tenants: council and housing association homes in England.</li>
             <li>Significant damp and mould, and all emergency hazards.</li>
             <li>
@@ -70,7 +70,7 @@ export default function RightsPage() {
         </section>
         <section className="rounded-2xl border border-zinc-300 bg-white p-6">
           <h2 className="mb-3 text-xl font-extrabold">If you rent privately</h2>
-          <p className="text-zinc-700">
+          <p className="text-zinc-800">
             Awaab&apos;s Law doesn&apos;t cover private renting yet, but you still have rights. Your
             landlord must keep your home fit to live in under the Homes (Fitness for Human
             Habitation) Act 2018 and section 11 of the Landlord and Tenant Act 1985. Your

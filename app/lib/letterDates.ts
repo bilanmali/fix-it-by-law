@@ -30,3 +30,8 @@ export function todayInputValue() {
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
 }
+
+// "Friday 11 December 2026", for deadlines.
+export function formatDeadline(date: Date) {
+  return date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
