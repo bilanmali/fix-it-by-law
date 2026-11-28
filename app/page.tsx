@@ -1,6 +1,4 @@
-import Box1 from "./components/Box1";
-import Box2 from "./components/Box2";
-import Box3 from "./components/Box3";
+import Tools from "./components/Tools";
 
 export default function Home() {
   return (
@@ -10,11 +8,7 @@ export default function Home() {
         Mould Watch helps social housing tenants understand their rights under Awaab&apos;s Law and
         take the next step. Plain English, with the source shown for every answer.
       </p>
-      <div className="space-y-10">
-        <Box1 />
-        <Box2 />
-        <Box3 />
-      </div>
+      <Tools />
     </main>
   );
 }

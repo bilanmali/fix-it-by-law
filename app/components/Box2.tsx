@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import PillGroup from "./PillGroup";
+import type { CarriedAnswers } from "./Tools";
 import { londonBoroughs, councilName } from "@/app/lib/londonBoroughs";
 import { housingAssociations } from "@/app/lib/housingAssociations";
 
@@ -22,7 +23,13 @@ const otherOption = "Other";
 
 const inputClass = "min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2";
 
-export default function Box2() {
+export default function Box2({
+  carried,
+  onAnswered,
+}: {
+  carried: CarriedAnswers;
+  onAnswered: (landlordType: string, landlordName: string) => void;
+}) {
   const [borough, setBorough] = useState("");
   const [landlordType, setLandlordType] = useState("");
   const [housingAssociation, setHousingAssociation] = useState("");
@@ -30,6 +37,17 @@ export default function Box2() {
   const [isLoading, setIsLoading] = useState(false);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+
+  // When Box 1 is answered, fill in the landlord type here. The tenant can still change it.
+  const [lastCarried, setLastCarried] = useState(carried);
+  const [isPrefilled, setIsPrefilled] = useState(false);
+  if (carried !== lastCarried) {
+    setLastCarried(carried);
+    if (carried.landlordType && carried.landlordType !== landlordType) {
+      setLandlordType(carried.landlordType);
+      setIsPrefilled(true);
+    }
+  }
 
   const isHousingAssociation = landlordType === "Housing association";
   const landlordName = isHousingAssociation
@@ -58,6 +76,7 @@ export default function Box2() {
       if (!response.ok) throw new Error(`Status ${response.status}`);
       const data = await response.json();
       setContacts(data.contacts);
+      onAnswered(landlordType, isHousingAssociation ? landlordName : councilName(borough));
     } catch {
       setErrorMessage("Sorry, we couldn't find your contacts right now. Please try again in a moment.");
     } finally {
@@ -87,6 +106,11 @@ export default function Box2() {
             Where you live
           </h3>
           <form onSubmit={handleSubmit}>
+            {isPrefilled && (
+              <p className="mb-5 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-700">
+                We&apos;ve filled in some answers from earlier. You can change them.
+              </p>
+            )}
             <div className="mb-5">
               <label htmlFor="borough" className="mb-2 block font-bold">
                 Your London borough

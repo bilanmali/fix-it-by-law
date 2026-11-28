@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import PillGroup from "./PillGroup";
+import type { CarriedAnswers } from "./Tools";
 import { addWorkingDays, formatLongDate, parseDateInput, todayInputValue } from "@/app/lib/letterDates";
 
 type QuoteResult = { quote: string; sourceUrl: string; sourceTitle: string; isFallback: boolean };
@@ -163,7 +164,7 @@ function TextField({
   );
 }
 
-export default function Box3() {
+export default function Box3({ carried }: { carried: CarriedAnswers }) {
   const [yourName, setYourName] = useState("");
   const [yourAddress, setYourAddress] = useState("");
   const [landlordType, setLandlordType] = useState("");
@@ -180,6 +181,17 @@ export default function Box3() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
+
+  // When Box 1 or Box 2 is answered, fill in what we already know. The tenant can still change it.
+  const [lastCarried, setLastCarried] = useState(carried);
+  const [isPrefilled, setIsPrefilled] = useState(false);
+  if (carried !== lastCarried) {
+    setLastCarried(carried);
+    if (carried.landlordType) setLandlordType(carried.landlordType);
+    if (carried.landlordName) setLandlordName(carried.landlordName);
+    if (carried.reported) setReported(carried.reported);
+    setIsPrefilled(true);
+  }
 
   const hasReported = reported === "Yes, I've reported it";
 
@@ -290,6 +302,11 @@ export default function Box3() {
             Your details
           </h3>
           <form onSubmit={handleSubmit}>
+            {isPrefilled && (
+              <p className="mb-5 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-700">
+                We&apos;ve filled in some answers from earlier. You can change them.
+              </p>
+            )}
             <TextField id="yourName" label="Your name" value={yourName} onChange={setYourName} />
             <TextField
               id="yourAddress"

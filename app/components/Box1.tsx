@@ -69,7 +69,7 @@ function Verdict({ choice, reported }: { choice: Box1Result["choice"]; reported:
   );
 }
 
-export default function Box1() {
+export default function Box1({ onAnswered }: { onAnswered: (rentFrom: string, reported: string) => void }) {
   const [rentFrom, setRentFrom] = useState("");
   const [reported, setReported] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -95,6 +95,7 @@ export default function Box1() {
       });
       if (!response.ok) throw new Error(`Status ${response.status}`);
       setResult(await response.json());
+      onAnswered(rentFrom, reported);
     } catch {
       setErrorMessage("Sorry, we couldn't check this right now. Please try again in a moment.");
     } finally {
