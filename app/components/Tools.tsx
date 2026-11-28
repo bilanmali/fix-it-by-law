@@ -5,7 +5,7 @@
 //
 // Box 1 -> Box 2: landlord type
 // Box 1 -> Box 3: landlord type, whether they've reported it
-// Box 2 -> Box 3: landlord type, landlord's name
+// Box 2 -> Box 3: landlord type, landlord's name, whether they've reported it
 
 import { useState } from "react";
 import Box1 from "./Box1";
@@ -33,8 +33,8 @@ export default function Tools() {
     }));
   }
 
-  function handleBox2Answered(landlordType: string, landlordName: string) {
-    setCarried((previous) => ({ ...previous, landlordType, landlordName }));
+  function handleBox2Answered(landlordType: string, landlordName: string, reported: string) {
+    setCarried((previous) => ({ ...previous, landlordType, landlordName, reported }));
   }
 
   return (

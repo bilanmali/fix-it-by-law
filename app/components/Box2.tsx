@@ -19,6 +19,7 @@ type Contact = {
 };
 
 const landlordTypeOptions = ["Council", "Housing association"];
+const reportedOptions = ["Yes, I've reported it", "Not yet"];
 const otherOption = "Other";
 
 const inputClass = "min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2";
@@ -28,12 +29,13 @@ export default function Box2({
   onAnswered,
 }: {
   carried: CarriedAnswers;
-  onAnswered: (landlordType: string, landlordName: string) => void;
+  onAnswered: (landlordType: string, landlordName: string, reported: string) => void;
 }) {
   const [borough, setBorough] = useState("");
   const [landlordType, setLandlordType] = useState("");
   const [housingAssociation, setHousingAssociation] = useState("");
   const [otherName, setOtherName] = useState("");
+  const [reported, setReported] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -45,6 +47,10 @@ export default function Box2({
     setLastCarried(carried);
     if (carried.landlordType && carried.landlordType !== landlordType) {
       setLandlordType(carried.landlordType);
+      setIsPrefilled(true);
+    }
+    if (carried.reported && carried.reported !== reported) {
+      setReported(carried.reported);
       setIsPrefilled(true);
     }
   }
@@ -61,7 +67,7 @@ export default function Box2({
     setContacts(null);
     setErrorMessage("");
 
-    if (!borough || !landlordType || (isHousingAssociation && !landlordName)) {
+    if (!borough || !landlordType || !reported || (isHousingAssociation && !landlordName)) {
       setErrorMessage("Please answer all the questions.");
       return;
     }
@@ -71,12 +77,12 @@ export default function Box2({
       const response = await fetch("/api/box2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ borough, landlordType, landlordName }),
+        body: JSON.stringify({ borough, landlordType, landlordName, reported }),
       });
       if (!response.ok) throw new Error(`Status ${response.status}`);
       const data = await response.json();
       setContacts(data.contacts);
-      onAnswered(landlordType, isHousingAssociation ? landlordName : councilName(borough));
+      onAnswered(landlordType, isHousingAssociation ? landlordName : councilName(borough), reported);
     } catch {
       setErrorMessage("Sorry, we couldn't find your contacts right now. Please try again in a moment.");
     } finally {
@@ -172,6 +178,14 @@ export default function Box2({
                 )}
               </div>
             )}
+
+            <PillGroup
+              legend="Have you told your landlord yet?"
+              name="box2Reported"
+              options={reportedOptions}
+              value={reported}
+              onChange={setReported}
+            />
 
             <button
               type="submit"

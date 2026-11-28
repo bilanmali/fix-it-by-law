@@ -47,7 +47,7 @@ function Verdict({ choice, reported }: { choice: Box1Result["choice"]; reported:
   }
   if (choice === "No") {
     return (
-      <div className="rounded-xl border border-blue-800 bg-blue-50 p-5">
+      <div className="rounded-xl border border-red-700 bg-red-50 p-5">
         <p className="mb-2 font-mono text-xs uppercase tracking-wider">Answer: No</p>
         <p>
           No. Awaab&apos;s Law currently only applies to social housing, so it doesn&apos;t cover

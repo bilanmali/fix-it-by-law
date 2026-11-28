@@ -6,6 +6,11 @@
 import { londonBoroughs, councilName } from "@/app/lib/londonBoroughs";
 
 const landlordTypes = ["Council", "Housing association"];
+const reportedOptions = ["Yes, I've reported it", "Not yet"];
+
+// The Housing Ombudsman doesn't accept new complaints by email, so we never show their email address.
+const ombudsmanNote =
+  "The Housing Ombudsman does not accept new complaints by email, so do not list an email address for them.";
 
 export async function POST(request: Request) {
   const apiKey = process.env.PARALLEL_API_KEY;
@@ -34,10 +39,24 @@ export async function POST(request: Request) {
   if (!landlordName) {
     return Response.json({ error: "Please tell us your housing association" }, { status: 400 });
   }
+  const reported = body?.reported;
+  if (!reportedOptions.includes(reported)) {
+    return Response.json({ error: "Please tell us if you've told your landlord yet" }, { status: 400 });
+  }
+  const hasReported = reported === "Yes, I've reported it";
+
+  // Not reported yet: start with the repairs team. Already reported: start with complaints.
+  const tenant = `A social housing tenant in ${borough}, London rents from ${landlordName} (a ${landlordType.toLowerCase()}). They have damp and mould`;
+  const input = hasReported
+    ? `${tenant} and have already reported it, and want to complain. List who they should contact, in this order: 1) their landlord's complaints team, 2) the Housing Ombudsman. Use the organisation's own official website for contact details. ${ombudsmanNote}`
+    : `${tenant} and have not reported it yet. List who they should contact, in this order: 1) their landlord's repairs team, to report it, 2) their landlord's complaints team, if repairs are not done, 3) the Housing Ombudsman, if the complaint is not resolved. Use the organisation's own official website for contact details. ${ombudsmanNote}`;
+  const contactsDescription = hasReported
+    ? "Who the tenant should contact, in order: landlord's complaints team, then the Housing Ombudsman."
+    : "Who the tenant should contact, in order: landlord's repairs team, then landlord's complaints team, then the Housing Ombudsman.";
 
   // Field names copied from the Parallel playground "Get API code".
   const parallelRequest = {
-    input: `A social housing tenant in ${borough}, London rents from ${landlordName} (a ${landlordType.toLowerCase()}). They have damp and mould and want to complain. List who they should contact, in this order: 1) their landlord's complaints team, 2) the Housing Ombudsman. Use the organisation's own official website for contact details.`,
+    input,
     processor: "base-fast",
     task_spec: {
       input_schema: {
@@ -51,12 +70,11 @@ export async function POST(request: Request) {
           properties: {
             contacts: {
               type: "array",
-              description:
-                "Who the tenant should contact, in order: landlord's complaints team, then the Housing Ombudsman.",
+              description: contactsDescription,
               items: {
                 type: "object",
                 properties: {
-                  stepOrder: { type: "string", description: "1 or 2" },
+                  stepOrder: { type: "string", description: hasReported ? "1 or 2" : "1, 2 or 3" },
                   organisationName: {
                     type: "string",
                     description: "Official name of the organisation or team",
@@ -123,8 +141,29 @@ export async function POST(request: Request) {
       return Response.json({ error: "No contacts found" }, { status: 502 });
     }
 
-    // Landlord first, then the Ombudsman, whatever order Parallel sent them in.
+    // Keep Parallel's steps in order, whatever order it sent them in.
     contacts.sort((a, b) => Number(a.stepOrder) - Number(b.stepOrder));
+
+    // Tidy Parallel's wording before the tenant sees it.
+    for (const field of ["organisationName", "whatTheyDo", "howToContact"] as const) {
+      for (const contact of contacts) {
+        contact[field] = contact[field]
+          // "8:30am–5pm" becomes "8:30am to 5pm". Other dashes become commas. (House style: no dashes.)
+          .replace(/(\d(?:am|pm)?)\s*[–—]\s*(\d)/gi, "$1 to $2")
+          .replace(/\s*[–—]\s*/g, ", ")
+          // Parallel sometimes repeats our email instruction back. The tenant doesn't need it.
+          .replace(/\s*No email address[^.]*\.?/gi, "");
+      }
+    }
+
+    // Safety net: remove the Ombudsman's email even if Parallel lists it.
+    for (const contact of contacts) {
+      contact.howToContact = contact.howToContact
+        .replace(/[;,]?\s*(e-?mail:?\s*)?info@housing-ombudsman\.org\.uk\s*[;,]?/gi, "; ")
+        .replace(/\s*;(\s*;)+\s*/g, "; ")
+        .replace(/\s{2,}/g, " ")
+        .replace(/^[;,\s]+|[;,\s]+$/g, "");
+    }
 
     return Response.json({ contacts });
   } catch (error) {
