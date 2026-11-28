@@ -74,3 +74,14 @@ export function getStage(situation: Situation, today: Date): Stage {
     ? { kind: "deadlineMissed", duty: "investigate", deadline }
     : { kind: "clockRunning", duty: "investigate", deadline };
 }
+
+// Short status for the portal, for example "Waiting: your landlord has until Wednesday 9 December 2026 to investigate".
+export function describeStage(stage: Stage | null, formatDate: (date: Date) => string) {
+  if (!stage) return "Letter written";
+  if (stage.kind === "notReported") return "Not reported yet";
+  if (stage.kind === "emergency") return stage.isOverdue ? "Possible emergency: 24 hours have passed" : "Possible emergency";
+  if (stage.kind === "deadlineMissed") return `Deadline missed: ${missedPhrase[stage.duty]} was ${formatDate(stage.deadline)}`;
+  return stage.deadline
+    ? `Waiting: your landlord has until ${formatDate(stage.deadline)} ${dutyPhrase[stage.duty]}`
+    : "Waiting for your landlord";
+}

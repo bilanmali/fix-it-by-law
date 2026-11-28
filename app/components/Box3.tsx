@@ -12,7 +12,9 @@ import { useState } from "react";
 import PillGroup from "./PillGroup";
 import type { CarriedAnswers } from "./Tools";
 import { addWorkingDays, formatDeadline, formatLongDate, parseDateInput, todayInputValue } from "@/app/lib/letterDates";
-import { dutyPhrase, missedPhrase, reportedYes, type Stage } from "@/app/lib/stage";
+import { describeStage, dutyPhrase, missedPhrase, reportedYes, type Stage } from "@/app/lib/stage";
+import { supabase, type SavedCase } from "@/app/lib/supabase";
+import Link from "next/link";
 
 type QuoteResult = { quote: string; sourceUrl: string; sourceTitle: string; isFallback: boolean };
 type LetterKind = "report" | "urgent" | "chase" | "complaint";
@@ -41,6 +43,14 @@ const letterNames: Record<LetterKind, string> = {
   urgent: "urgent report",
   chase: "chase letter",
   complaint: "formal complaint",
+};
+
+// What the portal shows as "Your next step" for each letter.
+const nextSteps: Record<LetterKind, string> = {
+  report: "Send your report letter to your landlord's repairs team, and keep a copy.",
+  urgent: "Phone your landlord's emergency repairs line now, then send your urgent report.",
+  chase: "Send your chase letter. If nothing happens by the deadline, make a formal complaint.",
+  complaint: "Send your formal complaint. If it isn't resolved, you can take it to the Housing Ombudsman.",
 };
 
 // "the bedroom" and "bedroom" both become "bedroom", so the letter never says "the the".
@@ -75,7 +85,8 @@ function buildLetter(kind: LetterKind, details: LetterDetails, quoteResult: Quot
     `As a ${details.landlordType.toLowerCase()} tenant, my home is covered by Awaab's Law. The government's guidance ` +
     `for tenants states that "${quoteResult.quote}". You must also give me a written summary of your findings ` +
     `within 3 working days of the investigation finishing.`;
-  const end = ["", "Yours sincerely,", details.yourName, "", `Source: ${quoteResult.sourceTitle}`, quoteResult.sourceUrl];
+  // The source link is shown on the page under the letter, not in the letter itself.
+  const end = ["", "Yours sincerely,", details.yourName];
   const problem = `There is damp and mould in the ${where}. It is ${howBad}.`;
   const reference = details.referenceNumber.trim() ? ["", `Reference number: ${details.referenceNumber.trim()}`] : [];
 
@@ -235,6 +246,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
   const [sourceUrl, setSourceUrl] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
+  const [saveMessage, setSaveMessage] = useState<React.ReactNode>("");
 
   // When Box 1 or Box 2 is answered, fill in what we already know. The tenant can still change it.
   const [lastCarried, setLastCarried] = useState(carried);
@@ -265,6 +277,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
     setLetter("");
     setErrorMessage("");
     setCopyMessage("");
+    setSaveMessage("");
 
     const isMissingBasics =
       !yourName.trim() || !yourAddress.trim() || !landlordType || !landlordName.trim() || !whereItIs.trim() || !howBad || !letterKind;
@@ -319,6 +332,41 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  // Saves the letter, status and next step to the tenant's account, for the portal.
+  async function saveToAccount() {
+    if (!supabase || !letterKind) return;
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setSaveMessage(
+        <>
+          To save your letter,{" "}
+          <Link href="/login" className="underline">log in</Link> or{" "}
+          <Link href="/register" className="underline">create a free account</Link>. Copy or download it first, as
+          it won&apos;t be kept when you leave this page.
+        </>,
+      );
+      return;
+    }
+    const savedCase: SavedCase = {
+      status: describeStage(stage, formatDeadline),
+      nextStep: nextSteps[letterKind],
+      landlordName: landlordName.trim(),
+      letterType: letterNames[letterKind],
+      letter,
+      savedOn: formatLongDate(new Date()),
+    };
+    const { error } = await supabase.auth.updateUser({ data: { savedCase } });
+    setSaveMessage(
+      error ? (
+        "Sorry, we couldn't save your letter. Please try again."
+      ) : (
+        <>
+          Saved. <Link href="/portal" className="underline">Go to your account</Link>
+        </>
+      ),
+    );
   }
 
   async function copyLetter() {
@@ -586,7 +634,13 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
                   Print
                 </button>
               </div>
+              {supabase && (
+                <button type="button" onClick={saveToAccount} className="mt-2 min-h-11 rounded-lg bg-black px-4 font-bold text-white">
+                  Save to my account
+                </button>
+              )}
               {copyMessage && <p className="mt-2 text-sm">{copyMessage}</p>}
+              {saveMessage && <p className="mt-2 text-sm">{saveMessage}</p>}
               <p className="mt-4 text-sm text-zinc-700">
                 The quote comes from{" "}
                 <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">

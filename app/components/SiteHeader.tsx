@@ -6,6 +6,7 @@ const navLinks = [
   { href: "/rights", label: "Your rights" },
   { href: "/support", label: "Support" },
   { href: "/faq", label: "FAQ" },
+  { href: "/portal", label: "My account" },
 ];
 
 export default function SiteHeader() {
