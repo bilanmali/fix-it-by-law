@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 // Stand-in text adapted from the mockup. Sagal's text replaces it.
-export const metadata: Metadata = { title: "About | Mould Watch" };
+export const metadata: Metadata = { title: "About | Fix it by Law" };
 
 export default function AboutPage() {
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-12">
-      <h1 className="mb-3 text-4xl font-black">About Mould Watch</h1>
+      <h1 className="mb-3 text-4xl font-black">About Fix it by Law</h1>
       <p className="mb-8 max-w-2xl text-lg text-zinc-700">
-        Mould Watch is a free tool for social housing tenants in London and England living with damp
+        Fix it by Law is a free tool for social housing tenants in London and England living with damp
         and mould. It helps you understand your rights under Awaab&apos;s Law and take the next step.
       </p>
 
@@ -25,7 +25,7 @@ export default function AboutPage() {
         <section className="rounded-2xl border border-zinc-300 bg-white p-6">
           <h2 className="mb-3 text-xl font-extrabold">What we are not</h2>
           <p className="text-zinc-800">
-            Mould Watch gives general legal information, not legal advice. We don&apos;t contact
+            Fix it by Law gives general legal information, not legal advice. We don&apos;t contact
             your landlord for you and we can&apos;t force a repair. If your situation is urgent or
             complicated, the free services on our{" "}
             <Link href="/support" className="underline">

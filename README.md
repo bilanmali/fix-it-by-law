@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Fix it by Law
 
-## Getting Started
+**Empowering social housing tenants. Safe homes, by law.**
 
-First, run the development server:
+Fix it by Law helps social housing tenants in London and England deal with damp and mould under
+Awaab's Law. Plain English, with the source shown for every answer. No account needed.
+
+**Live site:** https://mould-watch.netlify.app
+
+Built at Deen Developers' Build Circuit 2026 (Open build track, sponsored by Parallel).
+
+## What it does
+
+Three tools that work in order, and pass answers to each other so tenants never answer the same
+question twice. Each one uses a different Parallel API.
+
+| Step | Tool | Parallel API | What the tenant gets |
+|---|---|---|---|
+| 1 | Does Awaab's Law apply to me? | Decisions API | Yes, no or unknown, with GOV.UK sources. Then where they are in the process: not reported, possible emergency, landlord still within the deadline ("your landlord has until Wednesday 9 December"), or deadline missed. |
+| 2 | Who to contact, in order | Task API | The right contacts for their borough, landlord and stage, found live from official websites: repairs team, complaints team, Housing Ombudsman, or free legal advice. |
+| 3 | Write a letter | Extract API | A ready-to-send report, urgent report, chase letter or formal complaint, quoting the official GOV.UK guidance. Copy, download as PDF or text, or print. |
+
+The letters are written from fixed templates in our code. Parallel supplies the facts (the legal
+answer, the contacts and the official quote), and the legal wording stays the same for everyone.
+
+## How it works
+
+- **Next.js 16** (App Router) with **Tailwind CSS**, hosted on **Netlify**
+- Every Parallel call goes through a server route (`app/api/box1`, `box2`, `box3`). The API key
+  never reaches the browser.
+- The tenant's stage and deadline are worked out in `app/lib/stage.ts`, using working days from the
+  GOV.UK guidance (weekends skipped, bank holidays not yet).
+- Nothing the tenant types into the letter is sent anywhere. The letter and PDF are built in the browser.
+
+## Run it locally
 
 ```bash
+npm install
+echo "PARALLEL_API_KEY=your_key_here" > .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Important
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Fix it by Law gives legal information, not legal advice. Deadlines come from
+[Awaab's Law: Guidance for tenants in social housing](https://www.gov.uk/government/publications/awaabs-law-guidance-for-tenants-in-social-housing/awaabs-law-guidance-for-tenants-in-social-housing) (GOV.UK).
+Phase 2 of Awaab's Law starts on 30 November 2026 and covers more hazards.
 
-## Learn More
+## Team
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Bilan:** build and live demo
+- **Sagal:** page text, testing and pitch

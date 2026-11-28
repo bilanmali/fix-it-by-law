@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Mould Watch",
-  description: "Damp and mould help for social housing tenants under Awaab's Law",
+  title: "Fix it by Law",
+  description: "Empowering social housing tenants. Safe homes, by law. Damp and mould help under Awaab's Law.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

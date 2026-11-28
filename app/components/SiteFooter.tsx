@@ -4,7 +4,7 @@ export default function SiteFooter() {
     <footer className="mt-16 border-t border-zinc-300 bg-zinc-50">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-4 px-5 py-8 text-sm text-zinc-700">
         <p>
-          <span className="font-extrabold text-black">Mould Watch.</span> Legal information, not legal
+          <span className="font-extrabold text-black">Fix it by Law.</span> Legal information, not legal
           advice.
         </p>
         <p className="max-w-xl">

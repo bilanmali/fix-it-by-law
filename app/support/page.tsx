@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 // Stand-in text adapted from the mockup. Sagal's text replaces it.
-export const metadata: Metadata = { title: "Support | Mould Watch" };
+export const metadata: Metadata = { title: "Support | Fix it by Law" };
 
 const supportLinks = [
   {

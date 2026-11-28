@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
 // Stand-in text adapted from the mockup. Sagal's text replaces it.
-export const metadata: Metadata = { title: "FAQ | Mould Watch" };
+export const metadata: Metadata = { title: "FAQ | Fix it by Law" };
 
 const questions = [
   {
-    question: "Do I need an account to use Mould Watch?",
+    question: "Do I need an account to use Fix it by Law?",
     answer:
       "No. Checking whether the law covers you, finding who to contact and writing a letter are all open to everyone.",
   },

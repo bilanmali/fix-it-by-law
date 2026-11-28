@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 // Stand-in text adapted from the mockup and the GOV.UK tenant guidance. Sagal's text replaces it.
-export const metadata: Metadata = { title: "Your rights | Mould Watch" };
+export const metadata: Metadata = { title: "Your rights | Fix it by Law" };
 
 const deadlines = [
   {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-// Header shown on every page: the Mould Watch name and the four public pages.
+// Header shown on every page: the Fix it by Law name, tagline and the four public pages.
 const navLinks = [
   { href: "/about", label: "About" },
   { href: "/rights", label: "Your rights" },
@@ -14,12 +14,12 @@ export default function SiteHeader() {
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-4 px-5 py-3">
         <Link href="/" className="flex items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-black text-lg font-black text-white">
-            M
+            F
           </span>
           <span>
-            <span className="block text-xl font-extrabold leading-none">Mould Watch</span>
-            <span className="block text-xs font-semibold uppercase tracking-wider text-zinc-700">
-              London · England
+            <span className="block text-xl font-extrabold leading-none">Fix it by Law</span>
+            <span className="mt-1 block text-xs font-semibold text-zinc-700">
+              Empowering social housing tenants. Safe homes, by law.
             </span>
           </span>
         </Link>
