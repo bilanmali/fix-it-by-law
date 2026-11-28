@@ -5,7 +5,7 @@
 Fix it by Law helps social housing tenants in London and England deal with damp and mould under
 Awaab's Law. Plain English, with the source shown for every answer. No account needed.
 
-**Live site:** https://mould-watch.netlify.app
+**Live site:** https://fix-it-by-law.netlify.app
 
 Built at Deen Developers' Build Circuit 2026 (Open build track, sponsored by Parallel).
 
