@@ -39,8 +39,8 @@ function Verdict({ choice, reported }: { choice: Box1Result["choice"]; reported:
           Yes, once you report it. Awaab&apos;s Law applies to your home, but your landlord&apos;s
           deadlines only start when they know about the problem. Report it in writing.
         </p>
-        <a href="#box3" className="font-bold underline">
-          Next step: write a letter ↓
+        <a href="#box2" className="font-bold underline">
+          Next step: see who to report it to ↓
         </a>
       </div>
     );

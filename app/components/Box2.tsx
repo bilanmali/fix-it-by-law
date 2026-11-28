@@ -210,7 +210,7 @@ export default function Box2({
             <div className="rounded-xl border border-dashed border-zinc-300 p-5 text-zinc-600">
               <p className="font-bold">Finding your contacts...</p>
               <p className="mt-1 text-sm">
-                We&apos;re checking official websites live. This usually takes about 10 to 15 seconds.
+                We&apos;re checking official websites live. This can take up to 20 seconds.
               </p>
             </div>
           )}
