@@ -1,0 +1,134 @@
+// Box 2: Who to contact.
+// The page sends the borough, landlord type and landlord name. This route adds the
+// secret key, asks the Parallel Task API to find the contacts, and sends them back.
+// The key never leaves the server.
+
+import { londonBoroughs, councilName } from "@/app/lib/londonBoroughs";
+
+const landlordTypes = ["Council", "Housing association"];
+
+export async function POST(request: Request) {
+  const apiKey = process.env.PARALLEL_API_KEY;
+  if (!apiKey) {
+    return Response.json({ error: "Missing API key on the server" }, { status: 500 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const borough = body?.borough;
+  const landlordType = body?.landlordType;
+
+  if (!londonBoroughs.includes(borough)) {
+    return Response.json({ error: "Please choose your borough" }, { status: 400 });
+  }
+  if (!landlordTypes.includes(landlordType)) {
+    return Response.json({ error: "Please choose your landlord type" }, { status: 400 });
+  }
+
+  // Council tenants: the landlord is the borough's council.
+  // Housing association tenants: the name comes from the dropdown or the "Other" box.
+  // Typed names are tidied up and kept short, so the box can't be used to send long text to Parallel.
+  const landlordName =
+    landlordType === "Council"
+      ? councilName(borough)
+      : String(body?.landlordName ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!landlordName) {
+    return Response.json({ error: "Please tell us your housing association" }, { status: 400 });
+  }
+
+  // Field names copied from the Parallel playground "Get API code".
+  const parallelRequest = {
+    input: `A social housing tenant in ${borough}, London rents from ${landlordName} (a ${landlordType.toLowerCase()}). They have damp and mould and want to complain. List who they should contact, in this order: 1) their landlord's complaints team, 2) the Housing Ombudsman. Use the organisation's own official website for contact details.`,
+    processor: "base-fast",
+    task_spec: {
+      input_schema: {
+        type: "text",
+        description: "The user request to execute.",
+      },
+      output_schema: {
+        type: "json",
+        json_schema: {
+          type: "object",
+          properties: {
+            contacts: {
+              type: "array",
+              description:
+                "Who the tenant should contact, in order: landlord's complaints team, then the Housing Ombudsman.",
+              items: {
+                type: "object",
+                properties: {
+                  stepOrder: { type: "string", description: "1 or 2" },
+                  organisationName: {
+                    type: "string",
+                    description: "Official name of the organisation or team",
+                  },
+                  whatTheyDo: {
+                    type: "string",
+                    description: "1 to 2 sentences on what they do at this stage",
+                  },
+                  howToContact: {
+                    type: "string",
+                    description: "Phone, email or complaints form. If unavailable, say Unavailable",
+                  },
+                  website: { type: "string", description: "Official web page for this contact" },
+                },
+                required: ["stepOrder", "organisationName", "whatTheyDo", "howToContact", "website"],
+              },
+            },
+          },
+          required: ["contacts"],
+        },
+      },
+    },
+  };
+
+  try {
+    const startTime = Date.now();
+    const headers = { "Content-Type": "application/json", "x-api-key": apiKey };
+
+    // Step 1: start the task.
+    const runResponse = await fetch("https://api.parallel.ai/v1/tasks/runs", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(parallelRequest),
+    });
+    const run = await runResponse.json();
+    if (!runResponse.ok || !run?.run_id) {
+      console.error("Parallel task start error", runResponse.status, run);
+      return Response.json({ error: "Parallel request failed" }, { status: 502 });
+    }
+
+    // Step 2: wait for the result.
+    const resultResponse = await fetch(`https://api.parallel.ai/v1/tasks/runs/${run.run_id}/result`, {
+      headers,
+    });
+    const result = await resultResponse.json();
+    const secondsTaken = (Date.now() - startTime) / 1000;
+    console.log(`Box 2: ${landlordName} in ${borough} took ${secondsTaken}s`);
+
+    if (!resultResponse.ok) {
+      console.error("Parallel task result error", resultResponse.status, result);
+      return Response.json({ error: "Parallel request failed" }, { status: 502 });
+    }
+
+    type Contact = {
+      stepOrder: string;
+      organisationName: string;
+      whatTheyDo: string;
+      howToContact: string;
+      website: string;
+    };
+    const contacts: Contact[] = result?.output?.content?.contacts ?? [];
+    if (contacts.length === 0) {
+      console.error("No contacts in Parallel result", result);
+      return Response.json({ error: "No contacts found" }, { status: 502 });
+    }
+
+    // Landlord first, then the Ombudsman, whatever order Parallel sent them in.
+    contacts.sort((a, b) => Number(a.stepOrder) - Number(b.stepOrder));
+
+    return Response.json({ contacts });
+  } catch (error) {
+    console.error("Could not reach Parallel", error);
+    return Response.json({ error: "Could not reach Parallel" }, { status: 502 });
+  }
+}
