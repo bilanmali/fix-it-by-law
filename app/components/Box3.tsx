@@ -26,6 +26,7 @@ type LetterDetails = {
   howBad: string;
   dateReported: string; // "" if not known
   whatHappened: string;
+  referenceNumber: string; // optional, "" if they don't have one
 };
 
 const landlordTypeOptions = ["Council", "Housing association"];
@@ -76,6 +77,7 @@ function buildLetter(kind: LetterKind, details: LetterDetails, quoteResult: Quot
     `within 3 working days of the investigation finishing.`;
   const end = ["", "Yours sincerely,", details.yourName, "", `Source: ${quoteResult.sourceTitle}`, quoteResult.sourceUrl];
   const problem = `There is damp and mould in the ${where}. It is ${howBad}.`;
+  const reference = details.referenceNumber.trim() ? ["", `Reference number: ${details.referenceNumber.trim()}`] : [];
 
   if (kind === "report") {
     return [
@@ -129,6 +131,7 @@ function buildLetter(kind: LetterKind, details: LetterDetails, quoteResult: Quot
     return [
       ...top,
       `To: ${details.landlordName}, Repairs Team`,
+      ...reference,
       "",
       `Subject: Damp and mould at ${details.yourAddress}: your deadline under Awaab's Law`,
       "",
@@ -160,6 +163,7 @@ function buildLetter(kind: LetterKind, details: LetterDetails, quoteResult: Quot
   return [
     ...top,
     `To: ${details.landlordName}, Complaints Team`,
+    ...reference,
     "",
     `Subject: Formal complaint: damp and mould at ${details.yourAddress}`,
     "",
@@ -220,6 +224,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
   const [whereItIs, setWhereItIs] = useState("");
   const [howBad, setHowBad] = useState("");
   const [whatHappened, setWhatHappened] = useState("");
+  const [referenceNumber, setReferenceNumber] = useState("");
   // Only asked if Box 1 was skipped.
   const [reported, setReported] = useState("");
   const [dateReported, setDateReported] = useState("");
@@ -253,6 +258,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
         : "report"
       : null;
   const needsWhatHappened = letterKind === "complaint";
+  const canHaveReference = letterKind === "complaint" || letterKind === "chase";
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -301,6 +307,7 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
             howBad,
             dateReported: stage ? (situation?.dateReported ?? "") : hasReported ? dateReported : "",
             whatHappened: needsWhatHappened ? whatHappened : "",
+            referenceNumber: canHaveReference ? referenceNumber.slice(0, 40) : "",
           },
           quoteResult,
           stage,
@@ -323,13 +330,38 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
     }
   }
 
+  const fileName = `damp-and-mould-${(letterKind ? letterNames[letterKind] : "letter").replace(/\s+/g, "-")}`;
+
   function downloadLetter() {
     const blob = new Blob([letter], { type: "text/plain" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `damp-and-mould-${(letterKind ? letterNames[letterKind] : "letter").replace(/\s+/g, "-")}.txt`;
+    link.download = `${fileName}.txt`;
     link.click();
     URL.revokeObjectURL(link.href);
+  }
+
+  // Builds an A4 PDF in the browser. The PDF library only loads when this button is clicked.
+  async function downloadPdf() {
+    const { jsPDF } = await import("jspdf");
+    const pdf = new jsPDF({ unit: "mm", format: "a4" });
+    pdf.setFont("times", "normal");
+    pdf.setFontSize(12);
+    const margin = 20;
+    const lineHeight = 6;
+    const pageBottom = 297 - margin;
+    let y = margin;
+    // Curly quotes become straight ones, as the built-in PDF font can't show every character.
+    const lines: string[] = pdf.splitTextToSize(letter.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"'), 210 - margin * 2);
+    for (const line of lines) {
+      if (y > pageBottom) {
+        pdf.addPage();
+        y = margin;
+      }
+      pdf.text(line, margin, y);
+      y += lineHeight;
+    }
+    pdf.save(`${fileName}.pdf`);
   }
 
   function printLetter() {
@@ -474,6 +506,25 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
               </div>
             )}
 
+            {canHaveReference && (
+              <div className="mb-5">
+                <label htmlFor="referenceNumber" className="mb-2 block font-bold">
+                  Reference number (optional)
+                  <span className="block text-sm font-normal text-zinc-700">
+                    If your landlord gave you a repair or complaint reference, add it here.
+                  </span>
+                </label>
+                <input
+                  id="referenceNumber"
+                  type="text"
+                  maxLength={40}
+                  value={referenceNumber}
+                  onChange={(event) => setReferenceNumber(event.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={isLoading}
@@ -524,6 +575,9 @@ export default function Box3({ carried }: { carried: CarriedAnswers }) {
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={copyLetter} className="min-h-11 rounded-lg border border-zinc-400 px-4 font-bold">
                   Copy letter
+                </button>
+                <button type="button" onClick={downloadPdf} className="min-h-11 rounded-lg border border-zinc-400 px-4 font-bold">
+                  Download (.pdf)
                 </button>
                 <button type="button" onClick={downloadLetter} className="min-h-11 rounded-lg border border-zinc-400 px-4 font-bold">
                   Download (.txt)
