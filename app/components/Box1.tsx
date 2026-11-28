@@ -5,6 +5,7 @@
 // Plain styling for now. Colours and fonts get restyled near the end.
 
 import { useState } from "react";
+import PillGroup from "./PillGroup";
 
 type Source = { url: string; title: string };
 type Box1Result = { choice: "Yes" | "No" | "Unknown"; sources: Source[] };
@@ -14,46 +15,6 @@ const reportedOptions = ["Yes, I've reported it", "Not yet"];
 
 const tenantGuidanceUrl =
   "https://www.gov.uk/government/publications/awaabs-law-guidance-for-tenants-in-social-housing/awaabs-law-guidance-for-tenants-in-social-housing";
-
-function PillGroup({
-  legend,
-  name,
-  options,
-  value,
-  onChange,
-}: {
-  legend: string;
-  name: string;
-  options: string[];
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <fieldset className="mb-5">
-      <legend className="mb-2 font-bold">{legend}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <label
-            key={option}
-            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-2 ${
-              value === option ? "border-black bg-black text-white" : "border-zinc-300 bg-white"
-            }`}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-              className="h-4 w-4"
-            />
-            {option}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 function Verdict({ choice, reported }: { choice: Box1Result["choice"]; reported: string }) {
   if (choice === "Yes" && reported === "Yes, I've reported it") {
